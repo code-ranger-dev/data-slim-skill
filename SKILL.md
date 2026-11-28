@@ -1,10 +1,10 @@
 ---
 slug: data-slim-token-davy
-displayName: data-slim：省 token / 省上下文 的 AI 数据瘦身工具
+displayName: 省Token数据瘦身（DataSlim）
 name: data-slim
-description: 数据瘦身与 token 节省技能。本技能**默认关闭**，需用户显式说「启用瘦身 / 开启 data-slim」才生效；启用后在用户点名的数据文件上自动瘦身。也可在用户明确要求瘦身意图词（如「省 token」「压缩数据」「瘦身文件」「瘦身」「压一压」「省上下文」「减 token」「精简文件」「缩小体积」「裁剪数据」「这文件占多少 token」「估算一下 token」「帮我看下占用」「语义压缩」「提炼成要点」「总结这份」「LLM 瘦身」）并带文件/路径/「处理这份」时使用。通过预处理脚本压缩文件体积与 token 占用，并施加上下文纪律规则减少对话输出冗余。本技能为本地型技能，需运行在「本地电脑」环境；云电脑模式仅能处理本次任务上传或云盘中的文件，无法访问本机路径。关键词：token、瘦身、压缩、省 token、省上下文、减 token、上下文优化、精简文件、缩小体积、估算 token。
-version: 1.0.8
-summary: 帮你省 token、省上下文的本地数据瘦身工具：上传前压缩 csv/pdf/text/json/ocr，对话纪律 + 可度量账本。L1–L4 永久免费、零联网。默认关闭，需显式启用。
+description: "数据瘦身与 token 节省技能，把 csv/pdf/text/json/OCR 在进入上下文之前压缩。触发词：省 token、压缩数据、瘦身文件、压一压、省上下文、减 token、精简文件、缩小体积、裁剪数据、估算 token、语义压缩、提炼要点、LLM 瘦身。默认关闭，需用户显式说「启用瘦身」或「开启 data-slim」才生效。"
+version: 1.0.14
+summary: "Token 智能节省，省下的 Token 看得见、可度量。四层压缩覆盖空白压缩、结构化、规则去客套、语义压缩，本地离线运行、零联网保隐私。规则压缩在前、语义提炼按需启用；实测扫描件经 OCR 可省 70%–80%、长文语义压缩约 68%。每次处理给出前后对照，累计用量随时可查。"
 license: MIT
 agent_created: true
 ---
@@ -47,7 +47,7 @@ agent_created: true
 
 - [ ] **① 扫描本轮用户输入**：用户消息里是否出现任何数据文件线索？命中任一项即触发：
   - 直接附件 / 上传文件（PDF、CSV、JSON、MD、TXT、Excel 等）；
-  - 消息中的文件路径（绝对或相对，如 `/Users/.../台账.csv`、`Desktop/报价.pdf`）；
+  - 消息中的文件路径（绝对或相对路径均可），例如用户贴出的某个表格路径、或桌面上的某个 PDF；
   - `@文件名` / 引用文件 /「看下这个」「处理这份」配合的上下文文件；
   - 用户要求你**读取或处理**某个数据文件（此时先瘦身再读，省上下文）。
   - 用户消息含**瘦身意图关键词**（如：瘦身 / 压一压 / 省上下文 / 减 token / 精简文件 / 缩小体积 / 裁剪数据 / 这文件占多少 token / 估算一下 token / 帮我看下占用 / 语义压缩 / 提炼成要点 / 总结这份 / LLM 瘦身）：命中即视为显式请求，配合上方文件线索触发处理；不凭空跑、不扫工作区。
@@ -62,8 +62,8 @@ agent_created: true
   - PDF 有文本层 → `pdf` 压体积；
   - CSV → `csv`（默认 `--keep-dup`，防误删合法重复行）；
   - JSON → `json`；长文/Markdown → `text`。
-- [ ] **⑤ 已瘦身跳过**：同目录已存在 `.slim.*` 产物的文件自动跳过，不重复处理、不重复记账（OCR 产物的 `.slim.md` 也识别）。
-- [ ] **⑥ 汇报结论**：完成后**先给用户一句话结论**（如「已瘦身上传的台账，省 ~269 token / 32%，原文件未改动、新文件为 `台账.slim.csv`」），命令细节与前后大小/token 对照作为**可展开**内容；用户要看过程即如实展示，不隐藏。
+- [ ] **⑤ 已瘦身跳过**：同目录已存在 `.slim.*` 产物的文件自动跳过，不重复处理、不重复记账（OCR 产出的文本层同样识别）。
+- [ ] **⑥ 汇报结论**：完成后**先给用户一句话结论**（如「已瘦身上传的台账，省 ~269 token / 32%，原文件未改动、新文件是同名加 slim 后缀的副本」），命令细节与前后大小/token 对照作为**可展开**内容；用户要看过程即如实展示，不隐藏。
 
 ### 边界与开关
 
@@ -84,18 +84,18 @@ agent_created: true
 
 | 数据类型 | 命令 | 说明 |
 |---|---|---|
-| CSV / 表格导出 | `slim.py csv <file>` | 删空行空列、全角转半角、去重、`--keep`/`--drop` 裁列、`--head N` 截行 |
-| PDF（黑白文档） | `slim.py pdf <file>` | 300dpi 灰度 → 阈值 175 二值化 → 1-bit 重建；已转曲矢量文本类 PDF 可缩 10 倍 |
-| PDF（转曲/纯图像） | `slim.py ocr <file>` | 渲染每页 → tesseract OCR → 产出 `<名>.slim.md` 文本层。**转曲/扫描 PDF 无文本层，模型按图像读极费 token**；OCR 后改按文本读，真省上下文 token（实测约省 70-80%）。调优：`--psm N`（默认 3=全自动；密集多栏报价单勿用 6，会误识中文）、`--oem N`（默认 3=LSTM 优先）、`--lang`（默认 chi_sim+eng）、`--dpi` |
-| 长文本 / Markdown | `slim.py text <file>` | 压缩空白；`--max-chars` 启用头 75% + 尾 25% 截断 |
-| JSON | `slim.py json <file>` | minify，中文不转义 |
-| 大目录 | `slim.py index <dir>` | 生成摘要索引 `INDEX.md`（含文件数/体量/样例文件名，子目录超 20 个自动折叠） |
-| 只想看占用 | `slim.py estimate <file>` | 估算 token（通用分词与中文优化模型两种口径） |
-| 对话回复记账 | `slim.py chat <file\|->` | 对一段 AI 回复做对话瘦身（去客套/压缩空白），估算省 token；用户主动问「省了多少 token / 瘦身了多少」时，agent 跑 `dashboard` 报累计 |
-| 长文语义压缩（L4） | agent 在对话中执行（载体 A） | 对散文/长回复/需求文档做**语义级**提炼（去重+归纳要点），真省上下文 token；产物 `.slim.md`，`slim.py` 仅负责记账 |
-| 整目录批量（Pro） | `slim.py batch <dir>` | **[Pro]** 并行瘦身整目录（默认递归），可 `--report out.json\|csv` 导出用量报告；相对免费 `auto` 多了并行 + 汇总导出，入口经本地 License 校验 |
+| CSV / 表格导出 | `python3 scripts/slim.py csv <file>` | 删空行空列、全角转半角、去重、`--keep`/`--drop` 裁列、`--head N` 截行 |
+| PDF（黑白文档） | `python3 scripts/slim.py pdf <file>` | 300dpi 灰度 → 阈值 175 二值化 → 1-bit 重建；已转曲矢量文本类 PDF 可缩 10 倍 |
+| PDF（转曲/纯图像） | `python3 scripts/slim.py ocr <file>` | 渲染每页 → tesseract OCR → 产出「原名 + slim 后缀」的文本层。**转曲/扫描 PDF 无文本层，模型按图像读极费 token**；OCR 后改按文本读，真省上下文 token（实测约省 70-80%）。调优：`--psm N`（默认 3=全自动；密集多栏报价单勿用 6，会误识中文）、`--oem N`（默认 3=LSTM 优先）、`--lang`（默认 chi_sim+eng）、`--dpi` |
+| 长文本 / Markdown | `python3 scripts/slim.py text <file>` | 压缩空白；`--max-chars` 启用头 75% + 尾 25% 截断 |
+| JSON | `python3 scripts/slim.py json <file>` | minify，中文不转义 |
+| 大目录 | `python3 scripts/slim.py index <dir>` | 生成摘要索引文件（含文件数/体量/样例文件名，子目录超 20 个自动折叠） |
+| 只想看占用 | `python3 scripts/slim.py estimate <file>` | 估算 token（通用分词与中文优化模型两种口径） |
+| 对话回复记账 | `python3 scripts/slim.py chat <file\|->` | 对一段 AI 回复做对话瘦身（去客套/压缩空白），估算省 token；用户主动问「省了多少 token / 瘦身了多少」时，agent 跑 `dashboard` 报累计 |
+| 长文语义压缩（L4） | agent 在对话中执行（载体 A） | 对散文/长回复/需求文档做**语义级**提炼（去重+归纳要点），真省上下文 token；产物为原名加 slim 后缀的 Markdown，脚本只负责记账 |
+| 整目录批量（Pro） | `python3 scripts/slim.py batch <dir>` | **[Pro]** 并行瘦身整目录（默认递归），可加 `--report` 参数导出用量报告；相对免费 `auto` 多了并行 + 汇总导出，入口经本地 License 校验 |
 
-脚本默认输出到原文件同目录，文件名加 `.slim` 后缀（如 `台账.csv` → `台账.slim.csv`），**绝不覆盖原文件**。执行后脚本会打印前后文件大小与 token 估算对照。
+脚本默认输出到原文件同目录，文件名加 `.slim` 后缀（例如某表格 → 同名加 slim 后缀的副本），**绝不覆盖原文件**。执行后脚本会打印前后文件大小与 token 估算对照。
 
 ### 第 2 步：向用户确认裁剪口径（不确定时）
 
@@ -105,8 +105,8 @@ agent_created: true
 
 遇到大型资料目录（如报价库、标书库）时：
 
-1. 若目录下已有 `INDEX.md`，直接读索引定位目标文件，不要 ls/遍历目录。
-2. 若没有，先跑 `slim.py index <dir>` 生成，再读索引。
+1. 若目录下已有索引文件，直接读索引定位目标文件，不要 ls/遍历目录。
+2. 若没有，先跑 `python3 scripts/slim.py index <dir>` 生成，再读索引。
 3. 从索引锁定具体文件后才读取该文件本体；确认索引过期（用户改过目录）时重新生成。
 4. 索引目标体积 ≤2000 token；超了就调低 `--depth` 或收紧 `--files-per-dir`。
 
@@ -121,10 +121,10 @@ agent_created: true
 **触发词**：「语义压缩 / 提炼这份 / 总结成要点 / LLM 瘦身」+ 用户点名的文件/目录。
 
 **流程（agent 在对话中执行，脚本只落盘+记账）**：
-1. **首次确认**：列出原文件、产物路径（`<名>.slim.md`）、预计消耗 token vs 预计省 token，请求确认后才执行；不扫工作区。
+1. **首次确认**：列出原文件、产物路径（原名加 slim 后缀）、预计消耗 token vs 预计省 token，请求确认后才执行；不扫工作区。
 2. agent 读取点名文件（原文件只读）。
 3. 用自身能力生成收束版：**去重、提炼要点、保留关键数据/结论**，不编造、不丢失数值。
-4. 写入 `<名>.slim.md`（头部标注来源文件 + 压缩比）。
+4. 写出原名加 slim 后缀的 Markdown（头部标注来源文件 + 压缩比）。
 5. 记账：`python3 scripts/slim.py record --in <原文件> --out <收束版>`
 6. 汇报结论（先一句话：省 ~X token / Y%，原文件未改动）。
 
@@ -136,7 +136,7 @@ agent_created: true
 
 - 每次瘦身/对话记账自动写入账本 `~/.data-slim/ledger.db`。
 - **里程碑自动报**：累计省 token 每跨过 10000（环境变量 `DATA_SLIM_MILESTONE` 可调）自动提示一次 🎉；首次启用静默对齐历史累计，之后每增量满 10000 报一次。
-- **主动询问即报**：用户说「帮我节省了多少 token / 瘦身了多少」等，agent 立即跑 `slim.py dashboard` 报累计。
+- **主动询问即报**：用户说「帮我节省了多少 token / 瘦身了多少」等，agent 立即跑 `python3 scripts/slim.py dashboard` 报累计。
 - **金额不换算**：所有报告只显示省 token 与体积，绝不折算人民币（促销/赠送 token 难计价）。
 - **汇报先给结论、细节可展开**：agent 向用户汇报瘦身结果时，**先一句话给结论**（如「已瘦身上传的台账，省 ~269 token / 32%，原文件未改动」），命令细节与前后大小/token 对照放在**可折叠或后置**位置（结论先行、细节可下拉）。**所有命令输出对用户透明**，用户要看过程即如实展示，不隐藏。
 
@@ -155,12 +155,17 @@ agent_created: true
 
 ## 免费 / Pro 规划（变现控制）
 
-> **当前版本（1.0.5）全部免费功能无需 License；Pro 为可选增值。** 以下为分级边界，不影响现有免费使用。
+> **当前版本（1.0.14）全部免费功能无需 License；Pro 为可选增值。** 以下为分级边界，不影响现有免费使用。
 
 - **免费（默认）**：L1 空白压缩、L2 结构化、L3 规则去客套、L4 语义压缩，及全部基础子命令（csv/pdf/ocr/text/json/estimate/index/chat/auto/record/dashboard）。永久免费，不追溯收费。
-- **Pro（已实现 · 需 License）**：`slim.py batch <dir>` —— 并行批量瘦身整目录 + 导出用量报告（CSV/JSON）。入口经本地 License 校验（Ed25519 验签，零联网），未授权明确报错并引导升级，绝不偷偷降级。
+- **Pro（已实现 · 需 License）**：`python3 scripts/slim.py batch <dir>` —— 并行批量瘦身整目录 + 导出用量报告（CSV/JSON）。入口经本地 License 校验（Ed25519 验签，零联网），未授权明确报错并引导升级，绝不偷偷降级。
 - **Pro / Team（规划中，未实现）**：L5 超强语义压缩（需 LLM，规划走 SkillHub `run` 服务端硬锁）、团队协作 / 共享规则库、合规托管、用量看板。
 - **License 校验（已就位）**：`python3 scripts/slim.py pro --key <KEY>` 可本地验证 License 等级与有效期；校验纯本地（Ed25519 验签），零联网、不泄露用户信息。
 - **升级通道**：Pro 能力通过作者签发的 License Key 解锁（见相关资料 / 私信）。免费功能永远可离线使用。
 
 > 红线：已发布的免费能力不追溯收费；任何校验均显式、用户知情同意；不偷偷联网。
+
+## 变更记录
+
+完整版本演进见 `references/changelog.md`（按需读取，不必默认加载）。最近三版：v1.0.14 双渠道对齐（命令路径补全、能力介绍重写、四层口径统一，功能不变）／v1.0.8 跨平台相对路径与运行环境章节／v1.0.7 SkillHub 上架基线。
+
